@@ -87,15 +87,15 @@ export async function listSnappingBasemaps(): Promise<SnappingBasemap[]> {
         let maxzoom = item.maxzoom != null ? Number(item.maxzoom) : 14;
 
         try {
-            const tj = await server.GET('/api/basemap/{:basemapid}/tiles', {
-                params: {
-                    path: {
-                        ':basemapid': item.id
-                    }
-                }
-            });
-            if (tj.data?.maxzoom != null) maxzoom = Number(tj.data.maxzoom);
-            if (tj.data?.minzoom != null) minzoom = Number(tj.data.minzoom);
+            // CloudTAK v14 serves basemap TileJSON from the PMTiles tile server
+            const cfg = await server.GET('/api/config/tiles');
+            if (!cfg.data?.url) throw new Error('No tile server URL');
+            const tj = await std(`${cfg.data.url.replace(/\/$/, '')}/tiles/basemap/${item.id}/tiles`) as {
+                minzoom?: number;
+                maxzoom?: number;
+            };
+            if (tj.maxzoom != null) maxzoom = Number(tj.maxzoom);
+            if (tj.minzoom != null) minzoom = Number(tj.minzoom);
         } catch {
             // Fall back to DB zooms if TileJSON is unavailable
         }
