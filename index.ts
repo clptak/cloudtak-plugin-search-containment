@@ -11,6 +11,7 @@ import type { App } from 'vue';
 import { defineAsyncComponent, markRaw } from 'vue';
 import type { PluginAPI, PluginInstance, PluginStatic } from '@tak-ps/cloudtak';
 import { IconBarrierBlock } from '@tabler/icons-vue';
+import { setApi } from './lib/state.ts';
 
 const ContainmentPanel = defineAsyncComponent(
     () => import('./lib/ContainmentPanel.vue'),
@@ -28,6 +29,8 @@ export default class SearchContainmentPlugin implements PluginInstance {
     }
 
     static async install(_app: App, api: PluginAPI): Promise<PluginInstance> {
+        setApi(api);
+
         api.routes.add({
             path: ROUTE_PATH,
             name: ROUTE_NAME,

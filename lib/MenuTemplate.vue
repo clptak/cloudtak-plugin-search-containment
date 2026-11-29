@@ -1,43 +1,29 @@
+<!--
+    Menu frame matching CloudTAK's own MenuTemplate, which a runtime bundle cannot import.
+    Pass `back` handling or other props here if the plugin used them.
+    Narrow screens get the swipeable sheet; wider ones the side menu.
+-->
 <template>
     <TablerModal
-        v-if='isModal'
+        v-if='isMobile'
+        v-model:height='sheetHeight'
         size='xl'
+        swipeable
+        :min-height='0.5'
+        @close='router.push("/")'
     >
-        <div
-            class='main-menu-modal-frame w-100 px-0 d-flex flex-column overflow-hidden'
-        >
-            <div class='modal-header d-flex align-items-center py-2 px-2 flex-shrink-0'>
-                <TablerIconButton
-                    v-if='backType === "back"'
-                    title='Back'
-                    @click='routerBack'
-                >
-                    <IconCircleArrowLeft
-                        :size='28'
-                        stroke='1'
-                    />
-                </TablerIconButton>
-
-                <div
-                    v-if='$slots.header'
-                    class='flex-grow-1 d-flex align-items-center'
-                    style='min-width: 0'
-                >
-                    <slot
-                        name='header'
-                        :is-modal='true'
-                    />
+        <div class='plugin-menu-sheet w-100 d-flex flex-column overflow-hidden'>
+            <div
+                class='modal-header d-flex align-items-center py-2 px-2 flex-shrink-0'
+                data-modal-swipe
+            >
+                <div class='modal-title d-flex align-items-center flex-grow-1 px-1'>
+                    <slot name='header'>
+                        {{ name }}
+                    </slot>
                 </div>
-                <div
-                    v-else
-                    class='modal-title flex-grow-1 text-break px-1'
-                    style='min-width: 0'
-                    v-text='name'
-                />
-
                 <div class='btn-list align-items-center flex-nowrap'>
                     <slot name='buttons' />
-
                     <TablerIconButton
                         title='Close Menu'
                         @click='router.push("/")'
@@ -49,207 +35,75 @@
                     </TablerIconButton>
                 </div>
             </div>
-
             <div
-                class='d-flex flex-column overflow-x-hidden flex-grow-1 px-2'
-                :class='scroll ? "overflow-y-auto" : "overflow-hidden"'
+                class='d-flex flex-column overflow-x-hidden overflow-y-auto flex-grow-1 px-2'
                 style='min-height: 0'
             >
-                <TablerLoading
-                    v-if='loading'
-                    :desc='`Loading ${name}`'
-                />
-                <TablerNone
-                    v-else-if='none'
-                    :label='name'
-                    :create='false'
-                />
-                <slot v-else />
-                <div
-                    v-if='scroll'
-                    class='menu-scroll-spacer flex-shrink-0'
-                />
+                <slot />
+                <div class='plugin-menu-spacer flex-shrink-0' />
             </div>
-
-            <slot name='footer' />
         </div>
     </TablerModal>
     <div
         v-else
-        class='w-100 px-0 d-flex flex-column overflow-hidden'
-        :class='standalone ? "" : "flex-grow-1"'
-        :style='standalone ? "height: calc(100vh - 64px - var(--map-bottom-bar-size, 0px)); max-height: 100%;" : "min-height: 0"'
+        class='w-100 d-flex flex-column overflow-hidden'
+        style='height: 100%; max-height: 100%'
     >
-        <div
-            class='col-12 cloudtak-bg flex-shrink-0'
-            :style='`z-index: ${zindex};`'
-            style='
-                border-radius: 0px;
-            '
-            :class='{
-                "border-bottom border-light": border
-            }'
-        >
-            <div class='card-header d-flex align-items-center py-2 px-0 mx-2 flex-wrap row-gap-2'>
-                <div
-                    class='d-flex align-items-center flex-grow-1'
-                    style='min-width: 0'
-                >
-                    <TablerIconButton
-                        v-if='backType === "back"'
-                        title='Back'
-                        icon='IconCircleArrowLeft'
-                        @click='routerBack'
-                    >
-                        <IconCircleArrowLeft
-                            :size='32'
-                            stroke='1'
-                        />
-                    </TablerIconButton>
-                    <div v-else />
-
-                    <div
-                        v-if='$slots.header'
-                        class='flex-grow-1 d-flex align-items-center'
-                        style='min-width: 0'
-                    >
-                        <slot
-                            name='header'
-                            :is-modal='false'
-                        />
-                    </div>
-                    <div
-                        v-else
-                        class='strong user-select-none text-break px-2'
-                        v-text='name'
-                    />
+        <div class='col-12 cloudtak-header border-bottom flex-shrink-0'>
+            <div class='card-header d-flex align-items-center py-2 px-0 mx-2'>
+                <div class='strong user-select-none d-flex align-items-center flex-grow-1 px-2'>
+                    <slot name='header'>
+                        {{ name }}
+                    </slot>
                 </div>
-                <div class='col-auto btn-list align-items-center'>
+                <div class='btn-list align-items-center plugin-menu-buttons'>
                     <slot name='buttons' />
                 </div>
             </div>
         </div>
-
-        <div
-            class='d-flex flex-column overflow-x-hidden flex-grow-1 px-2'
-            :class='scroll ? "overflow-y-auto" : "overflow-hidden"'
-            :style='standalone ? "" : "min-height: 0"'
-        >
-            <TablerLoading
-                v-if='loading'
-                :desc='`Loading ${name}`'
-            />
-            <TablerNone
-                v-else-if='none'
-                :label='name'
-                :create='false'
-            />
-            <slot v-else />
-            <div
-                v-if='scroll'
-                class='menu-scroll-spacer flex-shrink-0'
-            />
+        <div class='d-flex flex-column overflow-x-hidden overflow-y-auto flex-grow-1 px-2'>
+            <slot />
+            <div class='plugin-menu-spacer flex-shrink-0' />
         </div>
-
-        <slot name='footer' />
     </div>
 </template>
 
 <script setup lang='ts'>
+import { onMounted, onUnmounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
+import { TablerModal, TablerIconButton } from '@tak-ps/vue-tabler';
+import { IconCircleX } from '@tabler/icons-vue';
 
-import {
-    TablerNone,
-    TablerModal,
-    TablerLoading,
-    TablerIconButton,
-} from '@tak-ps/vue-tabler';
+defineProps<{ name: string }>();
 
-import {
-    IconCircleX,
-    IconCircleArrowLeft
-} from '@tabler/icons-vue';
+const router = useRouter();
+const sheetHeight = ref(1);
 
-import { useRouter } from 'vue-router'
-import { computed } from 'vue';
-import { useAppStore } from '../../../src/stores/app.ts';
-
-const router = useRouter()
-const appStore = useAppStore();
-
-const props = defineProps({
-    name: {
-        type: String,
-        default: ''
-    },
-    zindex: {
-        type: Number,
-        default: 1020
-    },
-    border: {
-        type: Boolean,
-        default: true
-    },
-    back: {
-        type: Boolean,
-        default: true
-    },
-    loading: {
-        type: Boolean,
-        default: false,
-    },
-    none: {
-        type: Boolean,
-        default: false,
-    },
-    standalone: {
-        type: Boolean,
-        default: true,
-    },
-    scroll: {
-        type: Boolean,
-        default: true,
-    }
-});
-
-function routerBack() {
-    if (!router.options.history.state.back || String(router.options.history.state.back).startsWith('/login')) {
-        router.push("/")
-    } else {
-        router.back();
-    }
+// The same breakpoint CloudTAK's map uses
+function narrow(): boolean {
+    return window.innerWidth <= 576 || window.innerHeight <= 576;
 }
 
-const backType = computed(() => {
-    if (!props.back) return "none";
+const isMobile = ref(narrow());
 
-    if (
-        !router.options.history.state.back
-        || router.options.history.state.back === '/'
-    ) {
-        return 'close'
-    } else {
-        return 'back'
-    }
-});
+function onResize(): void {
+    isMobile.value = narrow();
+}
 
-const isModal = computed(() => props.standalone && appStore.isMobileDetected);
+onMounted(() => window.addEventListener('resize', onResize));
+onUnmounted(() => window.removeEventListener('resize', onResize));
 </script>
 
 <style scoped>
-/* Mobile standalone menu is shown as a near-fullscreen modal with a single header.
- * The status bar inset is subtracted twice to keep the centered modal's top edge
- * clear of the transparent native status bar. */
-.main-menu-modal-frame {
-    height: calc(100dvh - 2rem - 2 * var(--status-bar-height, 0px));
-    max-height: calc(100dvh - 2rem - 2 * var(--status-bar-height, 0px));
+.plugin-menu-sheet {
+    height: calc((100dvh - 2rem - 2 * var(--status-bar-height, 0px)) * var(--tblr-modal-sheet, 1));
 }
 
-/*
- * Spacer (not padding-bottom, which is ignored on overflow-y:auto flex containers)
- * keeps the last item clear of device intrusions via env(safe-area-inset-bottom).
- */
-.menu-scroll-spacer {
+.plugin-menu-buttons {
+    min-height: 34px;
+}
+
+.plugin-menu-spacer {
     height: calc(env(safe-area-inset-bottom, 0px) + 32px);
 }
 </style>
-

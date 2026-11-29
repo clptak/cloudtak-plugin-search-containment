@@ -126,82 +126,35 @@ export async function attachFeaturesToFolder(
     const attempts = opts?.attempts ?? 6;
     const folderName = opts?.folderName ?? CONTAINMENT_FOLDER;
 
-    // #region agent log
-    // Console-only: remote CloudTAK CSP blocks localhost debug ingest
-    console.warn('[containment-debug] attach start', {
-        folderUid,
-        uidCount: uids.length,
-        initialDelayMs,
-        attempts
-    });
-    // #endregion
-
     await sleep(initialDelayMs);
 
     const failed: string[] = [];
-    const succeeded: string[] = [];
-    const failDetails: Array<{ uid: string; attemptsUsed: number; error: string }> = [];
-    const retriedOk: Array<{ uid: string; index: number; attemptsUsed: number }> = [];
 
-    for (let index = 0; index < uids.length; index++) {
-        const uid = uids[index];
+    for (const uid of uids) {
         let ok = false;
         let lastErr: unknown;
-        let attemptsUsed = 0;
 
         for (let i = 0; i < attempts; i++) {
-            attemptsUsed = i + 1;
             try {
                 await sub.layer.attachFeatures(folderUid, [uid]);
                 ok = true;
                 break;
             } catch (err) {
                 lastErr = err;
-                // #region agent log
-                console.warn('[containment-debug] attach attempt failed', {
-                    uid,
-                    index,
-                    attempt: i + 1,
-                    attempts,
-                    error: err instanceof Error ? err.message : String(err)
-                });
-                // #endregion
                 await sleep(300 * (i + 1));
             }
         }
 
         if (!ok) {
             failed.push(uid);
-            const error = lastErr instanceof Error ? lastErr.message : String(lastErr);
-            failDetails.push({ uid, attemptsUsed, error });
             console.warn('Failed to attach feature to mission folder', uid, lastErr);
-            // #region agent log
-            console.warn('[containment-debug] attach FAILED', { uid, index, attemptsUsed, error });
-            // #endregion
-        } else {
-            succeeded.push(uid);
-            if (attemptsUsed > 1) {
-                retriedOk.push({ uid, index, attemptsUsed });
-            }
         }
     }
-
-    // #region agent log
-    console.warn('[containment-debug] attach summary', {
-        ok: succeeded.length,
-        failed: failed.length,
-        total: uids.length,
-        failDetails,
-        failedIndexes: failed.map((u) => uids.indexOf(u)),
-        retriedOk
-    });
-    // #endregion
 
     if (failed.length) {
         throw new Error(
             `Posted to mission but could not file ${failed.length}/${uids.length} `
             + `into "${folderName}" (they may still be at mission root)`
-            + ` [debug indexes: ${failed.map((u) => uids.indexOf(u)).join(',')}]`
         );
     }
 }

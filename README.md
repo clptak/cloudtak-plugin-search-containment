@@ -162,13 +162,30 @@ For WiSAR the ring is the contour outline, named like `ICP 2h Travel Time`
 
 ## Install
 
+**Runtime bundle (web, iOS, Android; CloudTAK 14.2 or newer):**
+
 ```bash
-ln -s ~/dev/cloudtak-plugin-search-containment ~/CloudTAK/api/web/plugins/search-containment
-cd ~/CloudTAK/api/web && npm run build
+npm run bundle
 ```
 
-Plugins are bundled by Vite from `api/web` — there is no build step inside this
-repo. Hard-refresh CloudTAK after building.
+Upload `dist/bundle/search-containment-<version>.tar.gz` on the CloudTAK admin
+**Plugins** page and turn on **Enabled**. On a phone, load it under
+**Settings > Plugins**. Do not load it on a web build that already has the
+plugin compiled in. The build needs the
+[cloudtak-plugin-bundle](https://github.com/clptak/cloudtak-plugin-bundle) skill
+installed and a CloudTAK checkout with `app` dependencies.
+
+In the iOS and Android apps, WiSAR Travel Time needs a WiSAR server that
+accepts the `X-CloudTAK-Instance` header (this plugin 1.0.1 or newer sends it).
+The CloudTAK server signed in to must be listed in
+`WISAR_CLOUDTAK_INSTANCES`; the apps need no entry of their own.
+
+**Compiled into the web build:**
+
+```bash
+ln -s ~/dev/cloudtak-plugin-search-containment ~/CloudTAK/app/plugins/search-containment
+cd ~/CloudTAK/app && npm run build
+```
 
 ## Troubleshooting
 
@@ -193,23 +210,24 @@ Files: `index.ts` (lifecycle: route under `home-menu`, menu item),
 `lib/markers.ts` (CoT builders + label numbering).
 
 WiSAR: `lib/wisar.ts` (API client, identical to Incident Manager's, with a
-drift test against WiSAR's `docs/openapi.json`), `lib/wisarServer.ts` (server
+drift test against WiSAR's `docs/openapi.json`), `lib/wisarApp.ts` (client for
+browser and phone apps), `lib/wisarServer.ts` (server
 from Incident Manager's setting), `lib/wisarSource.ts` (starting point),
 `lib/wisarMarkers.ts` (DataSync marker list), `lib/wisarTravelTime.ts` (form
 logic, copied from Incident Manager), `lib/wisarContours.ts` (interval limit,
 contour list and rings), `lib/useWisarJob.ts` + `lib/WisarJobStatus.vue` (run
 and status).
 
-Unit tests (no package.json needed):
+Unit tests:
 
 ```bash
-node --experimental-strip-types --test lib/*.test.ts
+npm test
 ```
 
 Typecheck & lint from the CloudTAK web root (covers `plugins/`):
 
 ```bash
-cd ~/CloudTAK/api/web && npm run check && npm run lint
+cd ~/CloudTAK/app && npm run check && npm run lint
 ```
 
 See `PLAN.md` for the source-cited architecture decisions.

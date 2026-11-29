@@ -9,8 +9,7 @@
  * route-snap graph uses — so no MVT decoding is required client-side.
  */
 import * as tilecover from '@mapbox/tile-cover';
-import { Preferences } from '@capacitor/preferences';
-import { std, server } from '../../../src/std.ts';
+import { std, getToken } from './host.ts';
 import type { Feature as GeoJSONFeature, FeatureCollection as GeoJSONFeatureCollection, LineString, Position } from 'geojson';
 
 /**
@@ -65,20 +64,19 @@ function coverRingsAtZoom(
  * while the hosted PMTiles archive tops out lower (e.g. 14).
  */
 export async function listSnappingBasemaps(): Promise<SnappingBasemap[]> {
-    const { data } = await server.GET('/api/basemap', {
-        params: {
-            query: {
-                limit: 100,
-                page: 0,
-                order: 'asc',
-                sort: 'name',
-                filter: '',
-                snapping: true,
-                hidden: 'all',
-                overlay: true
-            }
-        }
+    const query = new URLSearchParams({
+        limit: '100',
+        page: '0',
+        order: 'asc',
+        sort: 'name',
+        filter: '',
+        snapping: 'true',
+        hidden: 'all',
+        overlay: 'true'
     });
+    const data = await std(`/api/basemap?${query}`) as {
+        items: Array<{ id: number; name: string; url: string; minzoom?: number; maxzoom?: number }>;
+    };
 
     if (!data || !data.items.length) return [];
 
@@ -88,9 +86,13 @@ export async function listSnappingBasemaps(): Promise<SnappingBasemap[]> {
 
         try {
             // CloudTAK v14 serves basemap TileJSON from the PMTiles tile server
-            const cfg = await server.GET('/api/config/tiles');
-            if (!cfg.data?.url) throw new Error('No tile server URL');
-            const tj = await std(`${cfg.data.url.replace(/\/$/, '')}/tiles/basemap/${item.id}/tiles`) as {
+            const cfg = await std('/api/config/tiles') as { url?: string };
+            if (!cfg.url) throw new Error('No tile server URL');
+            const tileJson = new URL(`${cfg.url.replace(/\/$/, '')}/tiles/basemap/${item.id}/tiles`);
+            // The tile server may be another host, which only gets the token this way
+            const token = await getToken();
+            if (token) tileJson.searchParams.set('token', token);
+            const tj = await std(tileJson) as {
                 minzoom?: number;
                 maxzoom?: number;
             };
@@ -131,7 +133,7 @@ async function tileFeaturesURL(
 
     const url = new URL(finalUrl);
 
-    const { value: token } = await Preferences.get({ key: 'token' });
+    const token = await getToken();
     if (token) url.searchParams.set('token', token);
 
     url.searchParams.set('type', 'LineString');

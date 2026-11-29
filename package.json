@@ -1,0 +1,14 @@
+{
+    "name": "cloudtak-plugin-search-containment",
+    "version": "1.0.1",
+    "cloudtak": {
+        "name": "Search Containment"
+    },
+    "description": "Marks where trails cross a containment ring or travel-time contour",
+    "type": "module",
+    "main": "index.ts",
+    "scripts": {
+        "test": "node --experimental-strip-types --test lib/*.test.ts",
+        "bundle": "node $HOME/.claude/skills/cloudtak-plugin-bundle/scripts/build.mjs ."
+    }
+}

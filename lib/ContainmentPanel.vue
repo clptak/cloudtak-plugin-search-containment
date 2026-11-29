@@ -221,11 +221,10 @@
                                     placeholder='Manual Point'
                                 />
 
-                                <Coordinate
+                                <CoordinateInput
                                     v-model='manualCoords'
                                     label='Location'
-                                    :edit='true'
-                                    :hover='true'
+                                    :format='mapStore.coordFormat'
                                 />
 
                                 <div class='d-flex gap-2 pt-3'>
@@ -1018,8 +1017,8 @@
 <script setup lang='ts'>
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import MenuTemplate from './MenuTemplate.vue';
-import StandardItem from '../../../src/components/CloudTAK/util/StandardItem.vue';
-import Coordinate from '../../../src/components/CloudTAK/util/Coordinate.vue';
+import StandardItem from './StandardItem.vue';
+import CoordinateInput from './CoordinateInput.vue';
 import {
     TablerNone,
     TablerModal,
@@ -1041,10 +1040,8 @@ import {
     IconBarrierBlock
 } from '@tabler/icons-vue';
 import type { GeoJSONSource, MapMouseEvent } from 'maplibre-gl';
-import { getRuntimeToken } from '../../../src/std.ts';
-import { useMapStore } from '../../../src/stores/map.ts';
-import KV from '../../../src/base/kv.ts';
-import { OriginMode } from '../../../src/base/cot.ts';
+import { appMapStore } from './state.ts';
+import type { OriginMode } from '../../../src/base/cot.ts';
 import type { Feature } from '../../../src/types.ts';
 import type { FeatureCollection, Geometry, Position } from 'geojson';
 import {
@@ -1073,10 +1070,10 @@ import {
     attachFeaturesToFolder
 } from './folder.ts';
 import {
-    createWisarClient,
     checkWisarConnection,
     type ConnectionCheck
 } from './wisar.ts';
+import { wisarClientFor } from './wisarApp.ts';
 import { currentWisarServer, type WisarServer } from './wisarServer.ts';
 import { wisarStartFor, type WisarStart } from './wisarSource.ts';
 import { pointMarkerOptions, type MarkerOption } from './wisarMarkers.ts';
@@ -1112,7 +1109,7 @@ const WISAR_PREVIEW_SOURCE = 'search-containment-wisar';
 const WISAR_PREVIEW_FILL = 'search-containment-wisar-fill';
 const WISAR_PREVIEW_LINE = 'search-containment-wisar-line';
 
-const mapStore = useMapStore();
+const mapStore = appMapStore();
 
 const loading = ref(true);
 const generating = ref(false);
@@ -1183,10 +1180,7 @@ const ringNames = ref<string[]>([]);
 // Where the last post went: the active DataSync, or only this user's map
 const postingTarget = ref<'mission' | 'map'>('mission');
 
-const wisarJob = useWisarJob(() => createWisarClient({
-    baseUrl: wisarServer.value.url,
-    getToken: getRuntimeToken
-}));
+const wisarJob = useWisarJob(() => wisarClientFor(wisarServer.value.url));
 const {
     job: wisarJobState,
     phase: wisarPhase,
@@ -1634,7 +1628,7 @@ async function checkWisar(): Promise<void> {
     wisarCheck.value = null;
 
     try {
-        const client = createWisarClient({ baseUrl: wisarServer.value.url, getToken: getRuntimeToken });
+        const client = wisarClientFor(wisarServer.value.url);
         const result = await checkWisarConnection(client, abort.signal);
         if (!abort.signal.aborted) wisarCheck.value = result;
     } catch (err) {
@@ -1944,24 +1938,6 @@ async function confirm(): Promise<void> {
         const missionGuid = mapStore.mission.guid;
         const selectedMarkers = previewMarkers.value.filter((marker) => marker.included);
 
-        // #region agent log
-        // Console-only: remote CloudTAK CSP blocks localhost debug ingest
-        let wsOpen: boolean | string = 'unknown';
-        try {
-            wsOpen = await mapStore.worker.conn.isOpen;
-        } catch (e) {
-            wsOpen = `err:${e instanceof Error ? e.message : String(e)}`;
-        }
-        console.warn('[containment-debug] confirm start', {
-            folderUid: folder.uid,
-            missionGuid,
-            wsOpen,
-            points: selectedMarkers.length,
-            rings: rings.value.length,
-            shouldPostRing: shouldPostRing.value
-        });
-        // #endregion
-
         const sourceName = selected.value && typeof selected.value.properties.callsign === 'string'
             ? selected.value.properties.callsign.trim()
             : '';
@@ -1974,29 +1950,19 @@ async function confirm(): Promise<void> {
          * 2. local mission store via db.add authored:false + Mission origin
          *    (avoids SubscriptionFeature.update overwriting dest without path)
          */
-        async function publishToFolder(feat: Feature, kind: string): Promise<void> {
+        async function publishToFolder(feat: Feature): Promise<void> {
             const wire = withMissionFolderDest(feat, missionGuid, folder.uid);
             mapStore.worker.conn.sendCOT(wire);
 
             await mapStore.worker.db.add({
                 ...feat,
                 origin: {
-                    mode: OriginMode.MISSION,
+                    mode: 'Mission' as OriginMode,
                     mode_id: missionGuid
                 }
             }, { authored: false });
 
             postedUids.push(String(feat.id));
-            // #region agent log
-            if (postedUids.length <= 2 || kind === 'ring') {
-                console.warn('[containment-debug] publish', {
-                    kind,
-                    uid: String(feat.id),
-                    index: postedUids.length - 1,
-                    callsign: typeof feat.properties.callsign === 'string' ? feat.properties.callsign : ''
-                });
-            }
-            // #endregion
         }
 
         if (shouldPostRing.value) {
@@ -2005,8 +1971,7 @@ async function confirm(): Promise<void> {
                     || ((sourceName ? sourceName + ' ' : '') + 'Containment Ring');
 
                 await publishToFolder(
-                    buildRingFeature(rings.value[i], callsign, config.value.color),
-                    'ring'
+                    buildRingFeature(rings.value[i], callsign, config.value.color)
                 );
             }
         }
@@ -2018,18 +1983,9 @@ async function confirm(): Promise<void> {
                     marker.n,
                     config.value.color,
                     generatedPrefix.value
-                ),
-                'marker'
+                )
             );
         }
-
-        // #region agent log
-        console.warn('[containment-debug] published', {
-            postedCount: postedUids.length,
-            rings: shouldPostRing.value ? rings.value.length : 0,
-            markers: selectedMarkers.length
-        });
-        // #endregion
 
         // Backup: move any UIDs still at mission root (if dest.path was ignored)
         if (postedUids.length) {
@@ -2204,7 +2160,7 @@ function removePreview(): void {
 
 async function restoreSettings(): Promise<void> {
     try {
-        const raw = await KV.value(SETTINGS_KEY);
+        const raw = localStorage.getItem(SETTINGS_KEY);
         if (!raw) return;
 
         const saved = JSON.parse(raw) as Partial<typeof config.value>;
@@ -2221,7 +2177,7 @@ async function restoreSettings(): Promise<void> {
 
 async function saveSettings(): Promise<void> {
     try {
-        await KV.update(SETTINGS_KEY, JSON.stringify({
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify({
             distance: config.value.distance,
             unit: config.value.unit,
             spacing: config.value.spacing,

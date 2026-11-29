@@ -10,6 +10,7 @@ import {
     WISAR_SPEC_VERSION,
     WisarError,
     checkWisarConnection,
+    appInstanceOrigin,
     createWisarClient,
     distancesProblem,
     normalizeBaseUrl,
@@ -111,6 +112,31 @@ test('requests carry the token and hit /api/v1 on the base URL', async () => {
     assert.equal(f.calls[0].url, 'https://wisar.example.org/api/v1/profiles');
     assert.equal(f.calls[0].headers.get('Authorization'), 'Bearer tok');
     assert.equal(f.calls[0].headers.get('Content-Type'), null);
+});
+
+test('appInstanceOrigin names the server only from the phone apps', () => {
+    for (const app of ['capacitor://localhost', 'https://localhost']) {
+        assert.equal(appInstanceOrigin(app, 'https://Map.Example.org/'), 'https://map.example.org');
+    }
+    assert.equal(appInstanceOrigin('https://map.example.org', 'https://map.example.org'), undefined);
+    assert.equal(appInstanceOrigin('capacitor://localhost', undefined), undefined);
+    assert.equal(appInstanceOrigin('capacitor://localhost', 'junk'), undefined);
+    assert.equal(appInstanceOrigin('capacitor://localhost', 'capacitor://localhost'), undefined);
+});
+
+test('createWisarClient sends X-CloudTAK-Instance only when there is one', async () => {
+    for (const instance of ['https://map.example.org', undefined]) {
+        let sent: Headers | undefined;
+        const c = createWisarClient({
+            baseUrl: 'https://w.example.org', getToken: () => 't', getInstance: async () => instance,
+            fetch: async (_url, init) => {
+                sent = new Headers(init?.headers);
+                return new Response('{}', { headers: { 'Content-Type': 'application/json' } });
+            },
+        });
+        await c.health();
+        assert.equal(sent?.get('X-CloudTAK-Instance') ?? undefined, instance);
+    }
 });
 
 test('createWisarClient refuses a blank URL', () => {
