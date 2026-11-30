@@ -1,4 +1,4 @@
-/** The WiSAR client as this plugin uses it, in a browser or the phone apps. */
+/** The WiSAR client as this plugin uses it, in a browser or the CloudTAK apps. */
 import { getServerUrl, getToken } from './host.ts';
 import { appInstanceOrigin, createWisarClient, type WisarClient } from './wisar.ts';
 

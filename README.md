@@ -211,7 +211,7 @@ Files: `index.ts` (lifecycle: route under `home-menu`, menu item),
 
 WiSAR: `lib/wisar.ts` (API client, identical to Incident Manager's, with a
 drift test against WiSAR's `docs/openapi.json`), `lib/wisarApp.ts` (client for
-browser and phone apps), `lib/wisarServer.ts` (server
+browser, phone and desktop apps), `lib/wisarServer.ts` (server
 from Incident Manager's setting), `lib/wisarSource.ts` (starting point),
 `lib/wisarMarkers.ts` (DataSync marker list), `lib/wisarTravelTime.ts` (form
 logic, copied from Incident Manager), `lib/wisarContours.ts` (interval limit,

@@ -1,6 +1,6 @@
 {
     "name": "cloudtak-plugin-search-containment",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "homepage": "https://github.com/clptak/cloudtak-plugin-search-containment/tree/wisar",
     "cloudtak": {
         "name": "Search Containment"

@@ -114,8 +114,8 @@ test('requests carry the token and hit /api/v1 on the base URL', async () => {
     assert.equal(f.calls[0].headers.get('Content-Type'), null);
 });
 
-test('appInstanceOrigin names the server only from the phone apps', () => {
-    for (const app of ['capacitor://localhost', 'https://localhost']) {
+test('appInstanceOrigin names the server only from the phone and desktop apps', () => {
+    for (const app of ['capacitor://localhost', 'https://localhost', 'tauri://localhost', 'http://tauri.localhost']) {
         assert.equal(appInstanceOrigin(app, 'https://Map.Example.org/'), 'https://map.example.org');
     }
     assert.equal(appInstanceOrigin('https://map.example.org', 'https://map.example.org'), undefined);
