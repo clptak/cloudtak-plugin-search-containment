@@ -2,3 +2,4 @@ PLAN.md
 *.env
 
 dist/
+node_modules/
