@@ -31,6 +31,33 @@ shared WiSAR server.
   and this CloudTAK's Content-Security-Policy must allow the WiSAR address
   (`NGINX_CSP_CONNECT_SRC`) unless both share a parent domain.
 
+## WiSAR Travel Time and your CloudTAK sign-in token
+
+Your CloudTAK sign-in token is sent to the WiSAR server (by default
+`https://wisar.clpdevtak.com`, or the WiSAR Server set in Incident Manager's
+Settings on this browser). It goes in the `Authorization: Bearer` header of
+every request the plugin makes to WiSAR: the connection check that runs when
+you pick **WiSAR Travel Time**, submitting the analysis, polling the job, and
+downloading the contours. The **Distance** method does not contact WiSAR and
+does not send the token.
+
+WiSAR needs the token. It confirms you are signed in by passing the token to
+your CloudTAK (`GET /api/login`), and it uses your account to keep each user's
+jobs separate. CloudTAK 14.24.0 has no narrower or short-lived token that a
+plugin can create for this, so the plugin sends the sign-in token itself.
+
+Before the first request to a WiSAR server, the Travel Time screen says this
+and asks you to choose **Allow and connect** or **Use Distance instead**.
+Nothing is sent to that server until you allow it. The answer is saved in this
+browser or app, per WiSAR server, so a different WiSAR server asks again.
+
+How WiSAR handles the token, from the WiSAR source (`headless-api` branch,
+`app/api/auth.py`): it keeps the result of the check in memory for a few
+minutes, keyed by a SHA-256 hash of the token, and saves the user's email (not
+the token) as the owner of each job. Its container runs gunicorn with the
+default access log, which does not record request headers. What the deployed
+server and any proxy in front of it actually log was not checked.
+
 ## Usage
 
 Open **Menu → Containment** <img width="40" height="40" alt="barrier-block" src="https://github.com/user-attachments/assets/2b98dd8d-a2a0-4fc1-a46e-73ec43d88dc8" /><?xml version="1.0" encoding="UTF-8" standalone="no"?><!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">

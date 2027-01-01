@@ -376,6 +376,34 @@
                                         {{ ' ' }}<span v-text='wisarServerSourceLabel' />
                                     </div>
                                     <div
+                                        class='small'
+                                        :class='wisarConsented ? "text-secondary" : "alert alert-warning py-2 px-2 mb-0"'
+                                        role='note'
+                                    >
+                                        <div v-text='wisarTokenNoticeText' />
+                                        <template v-if='!wisarConsented'>
+                                            <div class='pt-1'>
+                                                Nothing is sent to WiSAR until you allow it.
+                                            </div>
+                                            <div class='d-flex gap-2 pt-2'>
+                                                <button
+                                                    type='button'
+                                                    class='btn btn-sm btn-primary'
+                                                    @click='allowWisarToken'
+                                                >
+                                                    Allow and connect
+                                                </button>
+                                                <button
+                                                    type='button'
+                                                    class='btn btn-sm btn-secondary'
+                                                    @click='method = "distance"'
+                                                >
+                                                    Use Distance instead
+                                                </button>
+                                            </div>
+                                        </template>
+                                    </div>
+                                    <div
                                         v-if='wisarStatusText'
                                         class='small'
                                         :class='wisarStatusClass'
@@ -461,7 +489,7 @@
                                         <button
                                             type='button'
                                             class='btn btn-primary flex-grow-1'
-                                            :disabled='!!wisarProblem || wisarBusy || contoursLoading'
+                                            :disabled='!wisarConsented || !!wisarProblem || wisarBusy || contoursLoading'
                                             @click='runWisar'
                                         >
                                             {{ wisarBusy ? 'Running…' : 'Run Travel Time Analysis' }}
@@ -1074,6 +1102,7 @@ import {
     type ConnectionCheck
 } from './wisar.ts';
 import { wisarClientFor } from './wisarApp.ts';
+import { hasWisarConsent, rememberWisarConsent, wisarTokenNotice } from './wisarConsent.ts';
 import { currentWisarServer, type WisarServer } from './wisarServer.ts';
 import { wisarStartFor, type WisarStart } from './wisarSource.ts';
 import { pointMarkerOptions, type MarkerOption } from './wisarMarkers.ts';
@@ -1157,6 +1186,9 @@ const method = ref<'distance' | 'wisar'>('distance');
 const wisarServer = ref<WisarServer>(currentWisarServer());
 const wisarCheck = ref<ConnectionCheck | null>(null);
 const wisarChecking = ref(false);
+// Token disclosure: no WiSAR request until the user allows this server (issue #1)
+const wisarConsented = ref(false);
+const wisarTokenNoticeText = computed(() => wisarTokenNotice(wisarServer.value.url));
 let wisarCheckAbort: AbortController | null = null;
 
 // False when markers were numbered with no active DataSync. They are
@@ -1404,7 +1436,9 @@ watch(mission, () => {
 
 watch(method, (value) => {
     if (value === 'wisar') {
-        void checkWisar();
+        wisarServer.value = currentWisarServer();
+        wisarConsented.value = hasWisarConsent(wisarServer.value.url);
+        if (wisarConsented.value) void checkWisar();
         drawWisarPreview(false);
     } else {
         removeWisarPreview();
@@ -1535,7 +1569,8 @@ async function reload(): Promise<void> {
         await loadSources(true);
 
         wisarServer.value = currentWisarServer();
-        if (method.value === 'wisar') void checkWisar();
+        wisarConsented.value = hasWisarConsent(wisarServer.value.url);
+        if (method.value === 'wisar' && wisarConsented.value) void checkWisar();
     } catch (err) {
         error.value = err instanceof Error ? err.message : String(err);
     } finally {
@@ -1618,12 +1653,22 @@ function backToPick(): void {
  * Is WiSAR reachable at the server from Incident Manager's settings (or the
  * default), and does it accept this CloudTAK session?
  */
+function allowWisarToken(): void {
+    wisarServer.value = currentWisarServer();
+    rememberWisarConsent(wisarServer.value.url);
+    wisarConsented.value = true;
+    void checkWisar();
+}
+
 async function checkWisar(): Promise<void> {
     wisarCheckAbort?.abort();
     const abort = new AbortController();
     wisarCheckAbort = abort;
 
     wisarServer.value = currentWisarServer();
+    // The server may have changed since consent was given
+    wisarConsented.value = hasWisarConsent(wisarServer.value.url);
+    if (!wisarConsented.value) return;
     wisarChecking.value = true;
     wisarCheck.value = null;
 
@@ -1653,7 +1698,12 @@ function applySpeedPreset(mph: number): void {
 /** Run WiSAR Travel Time from the starting point, then load its contours. */
 async function runWisar(): Promise<void> {
     const start = wisarStart.value;
-    if (!start.ok || wisarProblem.value) return;
+    if (!start.ok || wisarProblem.value || !wisarConsented.value) return;
+    wisarServer.value = currentWisarServer();
+    if (!hasWisarConsent(wisarServer.value.url)) {
+        wisarConsented.value = false;
+        return;
+    }
 
     clearWisarResult();
     const body = travelTimeRequest(
