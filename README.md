@@ -175,10 +175,10 @@ plugin compiled in. The build needs the
 [cloudtak-plugin-bundle](https://github.com/clptak/cloudtak-plugin-bundle) skill
 installed and a CloudTAK checkout with `app` dependencies.
 
-In the iOS and Android apps, WiSAR Travel Time needs a WiSAR server that
-accepts the `X-CloudTAK-Instance` header (this plugin 1.0.1 or newer sends it).
+In the iOS and Android apps, WiSAR Travel Time needs a [WiSAR server](https://github.com/clptak/WiSAR-Terrain-Aware-Range-Rings)
+that accepts the `X-CloudTAK-Instance` header (this plugin 1.0.1 or newer sends it).
 The CloudTAK server signed in to must be listed in
-`WISAR_CLOUDTAK_INSTANCES`; the apps need no entry of their own.
+`WISAR_CLOUDTAK_INSTANCES`; the apps need no entry of their own.  
 
 **Compiled into the web build:**
 
